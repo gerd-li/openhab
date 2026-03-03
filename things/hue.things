@@ -1,0 +1,45 @@
+// ============================================================
+// Philips Hue Binding – Bridge und Leuchten
+// ============================================================
+// Dokumentation: https://www.openhab.org/addons/bindings/hue/
+//
+// Voraussetzungen:
+//   1. Hue Bridge muss im gleichen Netzwerk wie openHAB sein
+//   2. API-Key über den physischen Bridge-Button erstellen (Details: README.md)
+//      HINWEIS: Die aktuelle Hue Bridge hat keine /debug/clip.html mehr.
+//               API-Key per curl erstellen (siehe README.md Abschnitt 4).
+//
+// ipAddress: IP-Adresse der Hue Bridge (Hue-App → Einstellungen → Hue Bridges → (i))
+// userName:  Hue API Key – wird aus Umgebungsvariable gelesen (kein Klartext)
+//            Umgebungsvariable: OPENHAB_HUE_APIKEY
+//
+// useSelfSignedCertificate: Die aktuelle Hue Bridge kommuniziert ausschließlich
+//   über HTTPS mit einem selbstsignierten Zertifikat. Dieser Parameter erlaubt
+//   dem Binding, dieses Zertifikat zu akzeptieren. Ohne ihn schlägt die
+//   Verbindung mit einem SSL-Fehler fehl.
+//
+// Leuchtmittel-Typen:
+//   0100 = Dimmable light (nur Helligkeit, kein Farbe)
+//   0200 = Color light (nur Farbe, kein Weiß)
+//   0210 = Extended color light (Farbe + weißes Licht) ← am häufigsten
+//   0220 = Color temperature light (Weiß mit einstellbarer Farbtemperatur)
+//
+// lightId: Lampen-Nummer in der Hue Bridge
+//   Ermitteln über: https://<bridge-ip>/api/<api-key>/lights
+
+Bridge hue:bridge:zuhause "Hue Bridge" [
+    ipAddress="192.168.1.100",                  // IP-Adresse der Hue Bridge anpassen
+    userName="${env:OPENHAB_HUE_APIKEY}",       // Aus Umgebungsvariable – kein Klartext!
+    useSelfSignedCertificate=true               // Erforderlich für aktuelle Hue Bridge (HTTPS)
+] {
+
+    // Wohnzimmerlampe – Typ und lightId anpassen
+    Thing 0210 wohnzimmerlampe "Wohnzimmer Lampe" [
+        lightId="1"                   // Lampen-ID (1, 2, 3, …)
+    ]
+
+    // Weitere Lampen nach gleichem Schema:
+    // Thing 0210 flurlampe "Flur Lampe" [
+    //     lightId="2"
+    // ]
+}

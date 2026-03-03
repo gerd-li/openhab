@@ -1,0 +1,142 @@
+// =============================================================
+// Daikin Wärmepumpe – Energiebilanz & Öläquivalent
+// =============================================================
+//
+// Berechnet aus dem elektrischen Verbrauch (Daikin Binding):
+//   - Thermische Heiz-/Kühlenergie  (Strom × COP)
+//   - Öläquivalent für Heizen       (Wärme / Nutzenergie pro Liter)
+//
+// Konstanten:
+//   COP_HEIZEN   = 4,0   (Leistungszahl Wärmepumpe)
+//   COP_KUEHLEN  = 4,0   (hier gleichgesetzt, ggf. anpassen)
+//   OEL_HEIZWERT = 10,0  kWh/Liter  (Heizöl EL, unterer Heizwert)
+//   OEL_WIRKGRAD = 0,93  (93 % Ölbrennerwirkungsgrad)
+//   → Nutzenergie pro Liter Öl = 10,0 × 0,93 = 9,3 kWh/L
+//
+// Hinweis – falls dein Binding "produced"-Kanäle liefert:
+//   Wenn Daikin_Strom_Heizen_* bereits die thermische Energie
+//   enthält (heatingEnergyProduced*), entferne die COP-
+//   Multiplikation und nutze die Werte direkt.
+// =============================================================
+
+// Globale Konstanten (einmalig beim Laden ausgewertet)
+val Double COP_HEIZEN   = 4.0
+val Double COP_KUEHLEN  = 4.0
+val Double OEL_HEIZWERT = 10.0   // kWh pro Liter Heizöl EL
+val Double OEL_WIRKGRAD = 0.93   // Wirkungsgrad Ölbrenner 93 %
+
+
+// -------------------------------------------------------------
+// Regel 1: Aktuelle Heizleistung (kW)
+// Wird bei jeder Aktualisierung der gemessenen Leistung neu
+// berechnet – typisch alle 30-60 Sekunden.
+// -------------------------------------------------------------
+rule "Daikin Aktuelle Heizleistung berechnen"
+when
+    Item Daikin_Leistung_W received update
+then
+    if (!(Daikin_Leistung_W.state instanceof Number)) return;
+
+    val leistung_w = (Daikin_Leistung_W.state as Number).doubleValue
+
+    // Elektrische Leistung (W) → Thermische Heizleistung (kW)
+    val heizleistung_kw = leistung_w * COP_HEIZEN / 1000.0
+
+    Daikin_Heizleistung_kW.postUpdate(heizleistung_kw)
+
+    logDebug("Daikin", "Aktuelle Heizleistung: {0} W elektr. → {1} kW thermisch",
+        String.format("%.0f", leistung_w),
+        String.format("%.2f", heizleistung_kw))
+end
+
+
+// -------------------------------------------------------------
+// Regel 2: Energiebilanz (kWh + Öläquivalent)
+// Läuft alle 15 Minuten sowie beim Systemstart.
+// -------------------------------------------------------------
+rule "Daikin Energiebilanz berechnen"
+when
+    Time cron "0 0/15 * * * ?" or
+    System started
+then
+    // --- Elektrischen Verbrauch aus Binding-Items lesen ------
+    // Sichere Lesehilfe: gibt 0,0 zurück falls Item noch NULL ist
+    val strom_hz_tag  = if (Daikin_Strom_Heizen_Tag.state   instanceof Number) (Daikin_Strom_Heizen_Tag.state   as Number).doubleValue else 0.0
+    val strom_hz_wo   = if (Daikin_Strom_Heizen_Woche.state instanceof Number) (Daikin_Strom_Heizen_Woche.state as Number).doubleValue else 0.0
+    val strom_hz_mo   = if (Daikin_Strom_Heizen_Monat.state instanceof Number) (Daikin_Strom_Heizen_Monat.state as Number).doubleValue else 0.0
+    val strom_hz_jr   = if (Daikin_Strom_Heizen_Jahr.state  instanceof Number) (Daikin_Strom_Heizen_Jahr.state  as Number).doubleValue else 0.0
+
+    val strom_kl_tag  = if (Daikin_Strom_Kuehlen_Tag.state   instanceof Number) (Daikin_Strom_Kuehlen_Tag.state   as Number).doubleValue else 0.0
+    val strom_kl_wo   = if (Daikin_Strom_Kuehlen_Woche.state instanceof Number) (Daikin_Strom_Kuehlen_Woche.state as Number).doubleValue else 0.0
+    val strom_kl_mo   = if (Daikin_Strom_Kuehlen_Monat.state instanceof Number) (Daikin_Strom_Kuehlen_Monat.state as Number).doubleValue else 0.0
+    val strom_kl_jr   = if (Daikin_Strom_Kuehlen_Jahr.state  instanceof Number) (Daikin_Strom_Kuehlen_Jahr.state  as Number).doubleValue else 0.0
+
+
+    // --- Thermische Energie (Strom × COP) --------------------
+    val waerme_hz_tag  = strom_hz_tag  * COP_HEIZEN
+    val waerme_hz_wo   = strom_hz_wo   * COP_HEIZEN
+    val waerme_hz_mo   = strom_hz_mo   * COP_HEIZEN
+    val waerme_hz_jr   = strom_hz_jr   * COP_HEIZEN
+
+    val waerme_kl_tag  = strom_kl_tag  * COP_KUEHLEN
+    val waerme_kl_wo   = strom_kl_wo   * COP_KUEHLEN
+    val waerme_kl_mo   = strom_kl_mo   * COP_KUEHLEN
+    val waerme_kl_jr   = strom_kl_jr   * COP_KUEHLEN
+
+
+    // --- Öläquivalent (nur Heizen) ---------------------------
+    // Heizöl EL: 10 kWh/L × 93 % Wirkungsgrad = 9,3 kWh nutzbar pro Liter
+    // Öl [L] = Heizwärme [kWh] / 9,3 kWh/L
+    val nutzEnergie_kWhProLiter = OEL_HEIZWERT * OEL_WIRKGRAD   // = 9,3
+
+    val oel_tag  = waerme_hz_tag  / nutzEnergie_kWhProLiter
+    val oel_wo   = waerme_hz_wo   / nutzEnergie_kWhProLiter
+    val oel_mo   = waerme_hz_mo   / nutzEnergie_kWhProLiter
+    val oel_jr   = waerme_hz_jr   / nutzEnergie_kWhProLiter
+
+
+    // --- Ergebnisse in Items schreiben -----------------------
+    Daikin_Waerme_Heizen_Tag.postUpdate(waerme_hz_tag)
+    Daikin_Waerme_Heizen_Woche.postUpdate(waerme_hz_wo)
+    Daikin_Waerme_Heizen_Monat.postUpdate(waerme_hz_mo)
+    Daikin_Waerme_Heizen_Jahr.postUpdate(waerme_hz_jr)
+
+    Daikin_Waerme_Kuehlen_Tag.postUpdate(waerme_kl_tag)
+    Daikin_Waerme_Kuehlen_Woche.postUpdate(waerme_kl_wo)
+    Daikin_Waerme_Kuehlen_Monat.postUpdate(waerme_kl_mo)
+    Daikin_Waerme_Kuehlen_Jahr.postUpdate(waerme_kl_jr)
+
+    Daikin_Oel_Liter_Tag.postUpdate(oel_tag)
+    Daikin_Oel_Liter_Woche.postUpdate(oel_wo)
+    Daikin_Oel_Liter_Monat.postUpdate(oel_mo)
+    Daikin_Oel_Liter_Jahr.postUpdate(oel_jr)
+
+
+    // --- Zusammenfassung ins Log schreiben -------------------
+    logInfo("Daikin", "=== Energiebilanz ===")
+    logInfo("Daikin", "  Heizen  – Strom:  Tag {0} kWh | Woche {1} kWh | Monat {2} kWh | Jahr {3} kWh",
+        String.format("%.1f", strom_hz_tag),
+        String.format("%.1f", strom_hz_wo),
+        String.format("%.1f", strom_hz_mo),
+        String.format("%.1f", strom_hz_jr))
+    logInfo("Daikin", "  Heizen  – Wärme:  Tag {0} kWh | Woche {1} kWh | Monat {2} kWh | Jahr {3} kWh",
+        String.format("%.1f", waerme_hz_tag),
+        String.format("%.1f", waerme_hz_wo),
+        String.format("%.1f", waerme_hz_mo),
+        String.format("%.1f", waerme_hz_jr))
+    logInfo("Daikin", "  Kühlen  – Strom:  Tag {0} kWh | Woche {1} kWh | Monat {2} kWh | Jahr {3} kWh",
+        String.format("%.1f", strom_kl_tag),
+        String.format("%.1f", strom_kl_wo),
+        String.format("%.1f", strom_kl_mo),
+        String.format("%.1f", strom_kl_jr))
+    logInfo("Daikin", "  Kühlen  – Kälte:  Tag {0} kWh | Woche {1} kWh | Monat {2} kWh | Jahr {3} kWh",
+        String.format("%.1f", waerme_kl_tag),
+        String.format("%.1f", waerme_kl_wo),
+        String.format("%.1f", waerme_kl_mo),
+        String.format("%.1f", waerme_kl_jr))
+    logInfo("Daikin", "  Öläquiv.– Heizen: Tag {0} L   | Woche {1} L   | Monat {2} L   | Jahr {3} L",
+        String.format("%.1f", oel_tag),
+        String.format("%.1f", oel_wo),
+        String.format("%.1f", oel_mo),
+        String.format("%.1f", oel_jr))
+end

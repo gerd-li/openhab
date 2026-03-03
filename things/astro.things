@@ -1,0 +1,16 @@
+// ============================================================
+// Astro Binding – Sonnen-Berechnungen
+// ============================================================
+// Dokumentation: https://www.openhab.org/addons/bindings/astro/
+//
+// geolocation: Breiten- und Längengrad deines Standorts
+//   Ermitteln z. B. über https://www.latlong.net/
+//   Format: "Breitengrad,Längengrad" (Dezimalgrad, Punkt als Trennzeichen)
+//
+// interval: Wie oft (in Sekunden) die Zeiten neu berechnet werden.
+//   60 Sekunden ist ein guter Kompromiss.
+
+Thing astro:sun:zuhause "Sonne" [
+    geolocation="48.1351,11.5820",   // Standort anpassen (hier: München)
+    interval=60
+]

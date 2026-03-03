@@ -1,0 +1,59 @@
+// =============================================================
+// Daikin Wärmepumpe – Energiebilanz & Öläquivalent
+// =============================================================
+//
+// Voraussetzung: Daikin Binding installiert, Thing angelegt.
+// Thing-UID ermitteln: MainUI → Things → Daikin → Channel → "Link"
+//
+// Typisches Format der Thing-UID:
+//   daikin:altherma:<bridge-id>:<thing-id>
+// Beispiel:
+//   daikin:altherma:local:heatpump1
+//
+// TODO: <THING_UID> in allen Channel-Angaben ersetzen.
+// =============================================================
+
+
+// --- Elektrischer Verbrauch aus dem Daikin Binding -----------
+// Das Binding liefert den tatsächlich gemessenen Stromverbrauch
+// des Kompressors.  Wenn dein Modell stattdessen "produced"-
+// Kanäle liefert (heatingEnergyProduced*), trägst du diese hier
+// ein und lässt in der Regel die COP-Multiplikation weg.
+
+Number Daikin_Strom_Heizen_Tag    "Strom Heizen Heute [%.2f kWh]"    <energy>  {channel="<THING_UID>:compressor#heatingEnergyConsumedDay"}
+Number Daikin_Strom_Heizen_Woche  "Strom Heizen Woche [%.2f kWh]"    <energy>  {channel="<THING_UID>:compressor#heatingEnergyConsumedWeek"}
+Number Daikin_Strom_Heizen_Monat  "Strom Heizen Monat [%.2f kWh]"    <energy>  {channel="<THING_UID>:compressor#heatingEnergyConsumedMonth"}
+Number Daikin_Strom_Heizen_Jahr   "Strom Heizen Jahr [%.2f kWh]"     <energy>  {channel="<THING_UID>:compressor#heatingEnergyConsumedYear"}
+
+Number Daikin_Strom_Kuehlen_Tag   "Strom Kühlen Heute [%.2f kWh]"    <energy>  {channel="<THING_UID>:compressor#coolingEnergyConsumedDay"}
+Number Daikin_Strom_Kuehlen_Woche "Strom Kühlen Woche [%.2f kWh]"    <energy>  {channel="<THING_UID>:compressor#coolingEnergyConsumedWeek"}
+Number Daikin_Strom_Kuehlen_Monat "Strom Kühlen Monat [%.2f kWh]"    <energy>  {channel="<THING_UID>:compressor#coolingEnergyConsumedMonth"}
+Number Daikin_Strom_Kuehlen_Jahr  "Strom Kühlen Jahr [%.2f kWh]"     <energy>  {channel="<THING_UID>:compressor#coolingEnergyConsumedYear"}
+
+// Aktuelle elektrische Leistungsaufnahme des Kompressors (in Watt)
+// Alternativer Kanal bei manchen Modellen: compressor#heatingPower (dann in kW)
+Number Daikin_Leistung_W          "Elektr. Leistung [%.0f W]"        <energy>  {channel="<THING_UID>:compressor#compressorInputPower"}
+
+
+// --- Berechnete Items (kein Channel – werden per Regel befüllt) ---
+
+// Thermische Heizenergie (Strom × COP)
+Number Daikin_Waerme_Heizen_Tag    "Heizwärme Heute [%.1f kWh]"       <fire>
+Number Daikin_Waerme_Heizen_Woche  "Heizwärme Woche [%.1f kWh]"       <fire>
+Number Daikin_Waerme_Heizen_Monat  "Heizwärme Monat [%.1f kWh]"       <fire>
+Number Daikin_Waerme_Heizen_Jahr   "Heizwärme Jahr [%.1f kWh]"        <fire>
+
+// Thermische Kühlenergie (Strom × COP)
+Number Daikin_Waerme_Kuehlen_Tag   "Kühlenergie Heute [%.1f kWh]"     <climate>
+Number Daikin_Waerme_Kuehlen_Woche "Kühlenergie Woche [%.1f kWh]"     <climate>
+Number Daikin_Waerme_Kuehlen_Monat "Kühlenergie Monat [%.1f kWh]"     <climate>
+Number Daikin_Waerme_Kuehlen_Jahr  "Kühlenergie Jahr [%.1f kWh]"      <climate>
+
+// Aktuelle thermische Heizleistung (kW)
+Number Daikin_Heizleistung_kW      "Heizleistung aktuell [%.2f kW]"   <fire>
+
+// Öläquivalent (nur Heizen) – Liter Heizöl EL, die dieselbe Wärme geliefert hätten
+Number Daikin_Oel_Liter_Tag        "Öläquivalent Heute [%.1f L]"      <oil>
+Number Daikin_Oel_Liter_Woche      "Öläquivalent Woche [%.1f L]"      <oil>
+Number Daikin_Oel_Liter_Monat      "Öläquivalent Monat [%.1f L]"      <oil>
+Number Daikin_Oel_Liter_Jahr       "Öläquivalent Jahr [%.1f L]"       <oil>

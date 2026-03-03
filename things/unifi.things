@@ -1,0 +1,51 @@
+// ============================================================
+// UniFi Binding – Controller Bridge und WLAN-Clients
+// ============================================================
+// Dokumentation: https://www.openhab.org/addons/bindings/unifi/
+//
+// Pflichtfelder anpassen:
+//   host     → IP-Adresse des UniFi Cloud Gateway Max (UCG-Max)
+//   username → Lokaler Admin-Benutzer (KEIN Ubiquiti-Cloud/SSO-Account!)
+//   password → Wird aus Umgebungsvariable OPENHAB_UNIFI_PASSWORD gelesen (kein Klartext)
+//   cid      → MAC-Adresse des jeweiligen Handys (z. B. aus UniFi-App)
+//
+// WICHTIG – UCG-Max: Lokalen Admin anlegen (Details: README.md Abschnitt "UCG-Max")
+//   Der Standard-Admin ist oft mit dem Ubiquiti Cloud-Account verknüpft und
+//   funktioniert NICHT mit dem OpenHAB-Binding. Einen separaten lokalen Admin
+//   anlegen: UNA-Weboberfläche → Settings → Admins & Users → Add Admin →
+//   "Local Access Only" aktivieren.
+//
+// Umgebungsvariable setzen – je nach System (Details: README.md Abschnitt "Secrets"):
+//   openHABian/systemd:  /etc/default/openhab  → OPENHAB_UNIFI_PASSWORD=MeinPasswort
+//   Docker:              -e OPENHAB_UNIFI_PASSWORD=MeinPasswort
+//   Windows-Dienst:      Systemsteuerung → Umgebungsvariablen
+
+Bridge unifi:controller:zuhause "UniFi Cloud Gateway Max" [
+    host="192.168.1.1",                        // IP-Adresse des UCG-Max
+    port=443,                                  // HTTPS-Port (Standard beim UCG-Max: 443)
+    username="openhab-reader",                 // Lokaler Admin – KEIN Cloud-Account!
+    password="${env:OPENHAB_UNIFI_PASSWORD}",  // Aus Umgebungsvariable – kein Klartext!
+    refresh=30                                 // Abfrageintervall in Sekunden
+] {
+
+    // Handy 1 – MAC-Adresse und Name anpassen
+    Thing wirelessClient handy_max "Handy Max" [
+        cid="AA:BB:CC:DD:EE:FF",  // MAC-Adresse (Großbuchstaben, Doppelpunkt-Trennung)
+        site="default",            // UniFi Site-Name (meist "default")
+        considerHome=180           // Sekunden, nach denen das Gerät als "weg" gilt
+    ]
+
+    // Handy 2 – MAC-Adresse und Name anpassen
+    Thing wirelessClient handy_maria "Handy Maria" [
+        cid="11:22:33:44:55:66",
+        site="default",
+        considerHome=180
+    ]
+
+    // Weitere Handys nach gleichem Schema ergänzen:
+    // Thing wirelessClient handy_3 "Handy Kind" [
+    //     cid="XX:XX:XX:XX:XX:XX",
+    //     site="default",
+    //     considerHome=180
+    // ]
+}

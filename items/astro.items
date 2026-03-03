@@ -1,0 +1,22 @@
+// ============================================================
+// Astro Binding – Sonnenzeiten und Nacht-Flag
+// ============================================================
+
+// Sonnenuntergang – Beginn (Sonne berührt den Horizont)
+DateTime Sonnenuntergang_Zeit  "Sonnenuntergang [%1$tH:%1$tM Uhr]"         <sun>  {channel="astro:sun:zuhause:set#start"}
+
+// Sonnenaufgang – Beginn
+DateTime Sonnenaufgang_Zeit    "Sonnenaufgang [%1$tH:%1$tM Uhr]"           <sun>  {channel="astro:sun:zuhause:rise#start"}
+
+// Zivile Abenddämmerung (Sonne zwischen 0° und -6° unter dem Horizont)
+// Start = Sonnenuntergang, Ende = Ende der bürgerlichen Dämmerung (wirklich dunkel)
+DateTime ZivileDaemmerung_Start "Ziv. Dämmerung Beginn [%1$tH:%1$tM Uhr]" <sun>  {channel="astro:sun:zuhause:civilDusk#start"}
+DateTime ZivileDaemmerung_Ende  "Ziv. Dämmerung Ende [%1$tH:%1$tM Uhr]"   <sun>  {channel="astro:sun:zuhause:civilDusk#end"}
+
+// Zivile Morgendämmerung
+DateTime ZivileDaemmerung_Morgen_Start "Ziv. Morgendämm. Beginn [%1$tH:%1$tM Uhr]" <sun> {channel="astro:sun:zuhause:civilDawn#start"}
+
+// Virtuelles Flag: Wird durch Astro-Events und beim Systemstart gesetzt.
+// ON = Es ist dunkel (nach Sonnenuntergang, vor Sonnenaufgang)
+// OFF = Es ist hell (tagsüber)
+Switch IsNacht "Es ist Nacht" <moon>

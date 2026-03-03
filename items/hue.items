@@ -1,0 +1,20 @@
+// ============================================================
+// Philips Hue – Wohnzimmerlampe
+// ============================================================
+// Alle drei Items sind mit dem gleichen 'color'-Channel verknüpft.
+// openHAB wandelt die Befehle automatisch um:
+//   Switch → ON/OFF
+//   Dimmer → Helligkeitswert 0–100 %
+//   Color  → HSB-Farbwert (Hue, Saturation, Brightness)
+
+Switch HueLampe1_Schalter   "Wohnzimmer Licht"               <light>      {channel="hue:0210:zuhause:wohnzimmerlampe:color"}
+Dimmer HueLampe1_Helligkeit "Wohnzimmer Helligkeit [%d %%]"  <slider>     {channel="hue:0210:zuhause:wohnzimmerlampe:color"}
+Color  HueLampe1_Farbe      "Wohnzimmer Farbe"               <colorlight> {channel="hue:0210:zuhause:wohnzimmerlampe:color"}
+
+// Farbtemperatur (nur bei Typen 0210 und 0220)
+// Wert: 153 (kalt/6500K) bis 500 (warm/2700K)
+Dimmer HueLampe1_Farbtemp   "Wohnzimmer Farbtemperatur [%d]" <colorlight> {channel="hue:0210:zuhause:wohnzimmerlampe:colortemperature"}
+
+// Weitere Lampen nach gleichem Schema:
+// Switch HueLampe2_Schalter   "Flur Licht"              <light>  {channel="hue:0210:zuhause:flurlampe:color"}
+// Dimmer HueLampe2_Helligkeit "Flur Helligkeit [%d %%]" <slider> {channel="hue:0210:zuhause:flurlampe:color"}

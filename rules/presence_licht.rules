@@ -1,0 +1,123 @@
+// ============================================================
+// Anwesenheitsbasierte Lichtsteuerung mit Dämmerungserkennung
+// ============================================================
+//
+// Logik:
+//   1. Astro-Events pflegen das virtuelle Flag "IsNacht"
+//   2. Kommt ein Handy ins WLAN (gHandys OFF → ON) und IsNacht=ON,
+//      wird die Hue-Lampe eingeschaltet und auf 30 % gedimmt.
+//   3. Beim Systemstart wird IsNacht anhand der Uhrzeit initialisiert.
+//
+// Schwellwert für "Dunkelheit" anpassen:
+//   Aktuell: Sonnenuntergang (set#event → START)
+//   Alternativ für Ende der bürgerlichen Dämmerung (wirklich dunkel):
+//     Channel "astro:sun:zuhause:civilDusk#event" triggered END
+// ============================================================
+
+import java.time.ZonedDateTime
+
+// ------------------------------------------------------------
+// BLOCK 1: IsNacht-Flag über Astro-Events pflegen
+// ------------------------------------------------------------
+
+rule "Sonnenuntergang – Nacht beginnt"
+when
+    Channel "astro:sun:zuhause:set#event" triggered START
+then
+    IsNacht.postUpdate(ON)
+    logInfo("Astro", "Sonnenuntergang – IsNacht = ON")
+end
+
+rule "Sonnenaufgang – Tag beginnt"
+when
+    Channel "astro:sun:zuhause:rise#event" triggered START
+then
+    IsNacht.postUpdate(OFF)
+    logInfo("Astro", "Sonnenaufgang – IsNacht = OFF")
+end
+
+// ------------------------------------------------------------
+// BLOCK 2: IsNacht beim Systemstart initialisieren
+// Vergleich erfolgt nur auf Basis der Uhrzeit (Stunde:Minute),
+// damit Datumsgrenzen nach Mitternacht korrekt behandelt werden.
+// ------------------------------------------------------------
+
+rule "Systemstart – IsNacht initialisieren"
+when
+    System started
+then
+    val ZonedDateTime jetzt = ZonedDateTime.now()
+    val int jetztMin = jetzt.getHour() * 60 + jetzt.getMinute()
+
+    if (Sonnenuntergang_Zeit.state instanceof DateTimeType && Sonnenaufgang_Zeit.state instanceof DateTimeType) {
+        val ZonedDateTime su = (Sonnenuntergang_Zeit.state as DateTimeType).getZonedDateTime()
+        val ZonedDateTime sa = (Sonnenaufgang_Zeit.state as DateTimeType).getZonedDateTime()
+
+        val int suMin = su.getHour() * 60 + su.getMinute()
+        val int saMin = sa.getHour() * 60 + sa.getMinute()
+
+        // Nacht = nach Sonnenuntergang (z. B. ≥ 18:30) ODER vor Sonnenaufgang (z. B. < 6:00)
+        val boolean istNacht = jetztMin >= suMin || jetztMin < saMin
+
+        IsNacht.postUpdate(if (istNacht) ON else OFF)
+        logInfo("Astro", "Systemstart: IsNacht = " + istNacht + " (jetzt=" + jetztMin + " min, SU=" + suMin + ", SA=" + saMin + ")")
+    } else {
+        // Fallback: grobe Schätzung, wird beim nächsten Astro-Event korrigiert
+        val boolean istNacht = (jetzt.getHour() >= 20 || jetzt.getHour() < 7)
+        IsNacht.postUpdate(if (istNacht) ON else OFF)
+        logWarn("Astro", "Systemstart: Astro-Zeiten noch nicht verfügbar – Fallback (Stunde=" + jetzt.getHour() + ")")
+    }
+end
+
+// ------------------------------------------------------------
+// BLOCK 3: Hauptregel – Licht einschalten bei Ankunft
+// ------------------------------------------------------------
+
+rule "Handy kommt nach Hause – Licht einschalten"
+when
+    // Trigger: Gruppe wechselt von "niemand da" zu "jemand da"
+    Item gHandys changed from OFF to ON
+then
+    if (IsNacht.state != ON) {
+        logInfo("Anwesenheit", "Handy erkannt – es ist noch hell, kein Licht nötig")
+        return;
+    }
+
+    // Licht nur einschalten wenn es aktuell ausgeschaltet ist,
+    // um eine laufende manuelle Szene nicht zu unterbrechen.
+    if (HueLampe1_Schalter.state == ON) {
+        logInfo("Anwesenheit", "Handy erkannt – Licht ist bereits an, keine Änderung")
+        return;
+    }
+
+    logInfo("Anwesenheit", "Handy erkannt nach Sonnenuntergang – schalte Licht auf 30 % ein")
+    HueLampe1_Schalter.sendCommand(ON)
+
+    // Kurze Pause, damit die Lampe hochfährt, bevor die Helligkeit gesendet wird
+    Thread::sleep(600)
+    HueLampe1_Helligkeit.sendCommand(30)
+end
+
+// ------------------------------------------------------------
+// BLOCK 4: Optionale Erweiterungen (auskommentiert)
+// ------------------------------------------------------------
+
+// Licht ausschalten wenn alle das Haus verlassen haben:
+// rule "Alle weg – Licht ausschalten"
+// when
+//     Item gHandys changed from ON to OFF
+// then
+//     HueLampe1_Schalter.sendCommand(OFF)
+//     logInfo("Anwesenheit", "Alle Personen weg – Licht ausgeschaltet")
+// end
+
+// Licht bei Tagesanbruch ausschalten falls noch an (z. B. vergessen):
+// rule "Tagesanbruch – Licht ausschalten"
+// when
+//     Channel "astro:sun:zuhause:rise#event" triggered START
+// then
+//     if (HueLampe1_Schalter.state == ON) {
+//         HueLampe1_Schalter.sendCommand(OFF)
+//         logInfo("Astro", "Sonnenaufgang – Licht automatisch ausgeschaltet")
+//     }
+// end

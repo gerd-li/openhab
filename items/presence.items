@@ -1,0 +1,17 @@
+// ============================================================
+// Anwesenheitserkennung – UniFi WLAN-Clients
+// ============================================================
+
+// Gruppe: Zustand ist ON, sobald mindestens ein Handy zuhause ist.
+// Wird als Trigger in den Regeln verwendet.
+Group:Switch:OR(ON, OFF) gHandys "Handys Zuhause" <presence>
+
+// Handy 1 – channel-ID muss mit der Thing-ID aus unifi.things übereinstimmen
+// Format: unifi:wirelessClient:<bridge-id>:<thing-id>:<channel>
+Switch Handy_Max_Zuhause   "Max ist zuhause"   <presence> (gHandys) {channel="unifi:wirelessClient:zuhause:handy_max:home"}
+
+// Handy 2
+Switch Handy_Maria_Zuhause "Maria ist zuhause" <presence> (gHandys) {channel="unifi:wirelessClient:zuhause:handy_maria:home"}
+
+// Weitere Handys nach gleichem Schema:
+// Switch Handy_Kind_Zuhause "Kind ist zuhause" <presence> (gHandys) {channel="unifi:wirelessClient:zuhause:handy_3:home"}
